@@ -1406,6 +1406,15 @@ bool Blockchain::checkTransactionInputs(const Transaction& tx, const Crypto::Has
       const KeyInput& in_to_key = boost::get<KeyInput>(txin);
       if (!(!in_to_key.outputIndexes.empty())) { logger(ERROR, BRIGHT_RED) << "empty in_to_key.outputIndexes in transaction with id " << getObjectHash(tx); return false; }
 
+      // Reject key images outside the prime-order subgroup: adding a torsion point yields a
+      // different-looking key image for the same output, which would allow double spends.
+      if (!Crypto::check_key_image_subgroup(in_to_key.keyImage)) {
+        logger(INFO, BRIGHT_WHITE) <<
+          "Key image is not in the prime-order subgroup in transaction " << transactionHash <<
+          ": " << Common::podToHex(in_to_key.keyImage);
+        return false;
+      }
+
       if (have_tx_keyimg_as_spent(in_to_key.keyImage)) {
         logger(DEBUGGING) <<
           "Key image already spent in blockchain: " << Common::podToHex(in_to_key.keyImage);

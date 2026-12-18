@@ -79,6 +79,8 @@ struct EllipticCurveScalar {
       const PublicKey *const *, size_t, const Signature *);
     friend bool check_ring_signature(const Hash &, const KeyImage &,
       const PublicKey *const *, size_t, const Signature *);
+    static bool check_key_image_subgroup(const KeyImage &);
+    friend bool check_key_image_subgroup(const KeyImage &);
   };
 
   /* Generate a value filled with random bytes.
@@ -204,6 +206,15 @@ struct EllipticCurveScalar {
    */
   inline void generate_key_image(const PublicKey &pub, const SecretKey &sec, KeyImage &image) {
     crypto_ops::generate_key_image(pub, sec, image);
+  }
+
+  /* Check that a key image is a valid curve point in the prime-order subgroup (l * I == identity).
+   * Without this check, a key image with a small-order (torsion) component added passes ring
+   * signature verification while looking different from the original, allowing up to 8 spends
+   * of the same output.
+   */
+  inline bool check_key_image_subgroup(const KeyImage &image) {
+    return crypto_ops::check_key_image_subgroup(image);
   }
 
   inline void hash_data_to_ec(const uint8_t* data, std::size_t len, PublicKey& key) {

@@ -311,6 +311,36 @@ namespace Crypto {
     ge_p3_tobytes(reinterpret_cast<unsigned char*>(&incomplete_key_image), &point);
   }
 
+  /* Order of the prime-order subgroup, l = 2^252 + 27742317777372353535851937790883648493 (little-endian). */
+  static const unsigned char curve_order[32] = {
+    0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10
+  };
+
+  /* Encoding of the identity point (x = 0, y = 1). */
+  static const unsigned char identity_point[32] = { 1 };
+
+  bool crypto_ops::check_key_image_subgroup(const KeyImage &image) {
+    ge_p3 point;
+    ge_p2 result;
+    unsigned char result_bytes[32];
+    if (ge_frombytes_vartime(&point, reinterpret_cast<const unsigned char*>(&image)) != 0) {
+      return false;
+    }
+    /* Require the canonical encoding, so one point can't be spelled two ways (e.g. a sign bit set when x = 0). */
+    ge_p3_tobytes(result_bytes, &point);
+    if (memcmp(result_bytes, &image, 32) != 0) {
+      return false;
+    }
+    /* An honest key image x * Hp(P) is never the identity. */
+    if (memcmp(result_bytes, identity_point, 32) == 0) {
+      return false;
+    }
+    ge_scalarmult(&result, curve_order, &point);
+    ge_tobytes(result_bytes, &result);
+    return memcmp(result_bytes, identity_point, 32) == 0;
+  }
+
 #ifdef _MSC_VER
 #pragma warning(disable: 4200)
 #endif
